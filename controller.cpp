@@ -10,19 +10,18 @@
 #include "food.h"
 #include "startinterface.h"
 
-//这个游戏有bug,食物会生成在围墙上
 void Controller::Start() {
 	SetWindowSize(41, 32);
 	SetColor(2);
-	//auto start = std::make_unique<StartInterface>();
-	//start->Action();//调用开始动画
+	auto start = std::make_unique<StartInterface>();
+	start->Action();//调用开始动画
 
 	SetCursorPosition(13, 26);
 	std::cout << "Press any key to start... ";
 	SetCursorPosition(13, 27);
 	system("pause");//等待按键
 }
-void Controller::SecondStart() {
+void Controller::SecondStart() {//蛇死亡后的第二次动画调用
 	SetWindowSize(41, 32);
 	SetColor(2);
 	auto start1 = std::make_unique<StartInterface>();
@@ -107,8 +106,6 @@ void  Controller::Select() {
 					SetCursorPosition(27, 22);
 					SetColor(3);
 					std::cout << "简单模式";
-					
-
 					++tmp_key;
 					break;
 				case 2://当前模式是普通，要切换困难模式
@@ -200,14 +197,30 @@ void Controller::DrawGame() {
 	default:
 		break;
 	}
+	SetCursorPosition(31, 9);
+	std::cout << "复活机会：";
+	SetCursorPosition(37, 9);
+	std::cout << "     0";
 	SetCursorPosition(31, 7);
 	std::cout << "得分：";
-	SetCursorPosition(37, 8);
+	SetCursorPosition(37, 7);
 	std::cout << "     0";
 	SetCursorPosition(33, 13);
 	std::cout << " 方向键移动";
 	SetCursorPosition(33, 15);
 	std::cout << " ESC键暂停";
+}
+void Controller::reset(Snake& csnake) {
+	for (auto& point : csnake.snake) {
+		point.Clear();	
+	}
+	//截断蛇身，重新生成
+	csnake.snake.clear();
+	csnake.snake.emplace_back(14, 8);
+	csnake.snake.emplace_back(15, 8);
+	csnake.snake.emplace_back(16, 8);
+	csnake.direction = Snake::Direction::DOWN;
+	csnake.Initsnake();
 }
 int Controller::PlayGame() {
 	//初始化游戏对象
@@ -215,10 +228,12 @@ int Controller::PlayGame() {
 	Food cfood;//初始化食物
 	SetColor(6);
 	csnake.Initsnake();//绘制蛇
+	RewriteReviveItem();
 	srand((unsigned)time(NULL));//随机食物种子
-	cfood.DrawFood(csnake);//绘制第一个食物
-	//游戏主循环：没有出界且没有撞到自己
-	while (csnake.OverEdge() && csnake.Eatself()) {
+	//初始化整个地图食物
+	cfood.InitFood(csnake);
+	
+	while (true) {
 		//暂停菜单处理
 		if (!csnake.ChangeDirection()) {
 			int tmp = Menu();//属于controller.h
@@ -226,6 +241,7 @@ int Controller::PlayGame() {
 			case 1:
 				break;
 			case 2://重新开始
+				score = 0;
 				return 1;
 			case 3://退出游戏
 				return 2;
@@ -233,45 +249,74 @@ int Controller::PlayGame() {
 				break;
 			}
 		}
+		normalfoodtype = csnake.GetFood(cfood);
+		bigfoodtype = csnake.GetBigFood(cfood);
+		revivefoodtype= csnake.GetReviveFood(cfood);
 		//退出游戏处理，1重新开始，2退出游戏
-		if (csnake.GetFood(cfood)) {//吃到食物处理
+		if (normalfoodtype !=-1) {//吃到食物处理
 			csnake.Grow();//蛇增长
 			UpdateScore(1);//分数加1
 			RewriteScore();//重新绘制分数
-			cfood.DrawFood(csnake);//绘制新的食物
+			cfood.normalfood.erase(cfood.normalfood.begin() + normalfoodtype);
+			CountBigFood++;
+			if (CountBigFood == 5) {
+				cfood.DrawBigFood(csnake);
+				CountBigFood = 0;
+			}
+			else {
+				cfood.RandFood(csnake);
+			}
+			normalfoodtype = -1;
 		}
 		else {
 			csnake.NormalMove();
 		}
-		if (csnake.GetBigFood(cfood)) {//吃到大食物
+		if (bigfoodtype!=-1) {//吃到大食物
 			csnake.Grow();
 			csnake.Grow();//变得更长
+			cfood.bigfood.erase(cfood.bigfood.begin() + bigfoodtype);
+			bigfoodtype = -1;
+			CountReviveFood++;
+			if (CountReviveFood == 2) {
+				cfood.DrawReviveFood(csnake);
+				CountReviveFood = 0;
+			}
 			UpdateScore(cfood.GetProgressBar() / 5); //分数根据限时食物进度条确定
 			RewriteScore();
 		}
-		if (csnake.GetProperty(cfood)) {////吃到道具食物
-			csnake.Grow();
-			UpdateScore(cfood.GetProgressBar() / 5); //分数根据限时食物进度条确定
+		if (revivefoodtype!=-1) {//吃到道具食物
+			reviveItem++;
+			cfood.revivefood.erase(cfood.revivefood.begin() + revivefoodtype);
+			revivefoodtype = -1;
+			RewriteReviveItem();
+			UpdateScore(1);//分数加1
 			RewriteScore();
-			if (csnake.OverEdge() && csnake.Eatself()) {
-				/*当涉及到蛇死亡时，将蛇移动到初始位置
-				* 在10秒内
-				*移动需要Set函数
-				* 对于长的蛇需要考虑边界问题
-				*/
+		}
+		if (!csnake.OverEdge() || !csnake.Eatself()) {//游戏主循环:没有出界且没有撞到自己
+			if (reviveItem > 0) {
+				Sleep(500);
+				int tmp=ReviveMenu();
+				if(tmp==1){
+					reset(csnake);
+					reviveItem--;
+					RewriteReviveItem();
+					continue;
+				}
+				else {
+					break;
+				}
+			}
+			else {
+				break;
 			}
 		}
-		if (cfood.GetBigFlag()) {//限时食物闪烁
-			cfood.FlashBigFood();
-		}
-		/*if (cfood.GetProperty()) {//道具食物闪烁,目前有问题
-			cfood.Flashproperty();
-		}*/
 		Sleep(speed);
 	}
+	
 	int tmp = GameOver();//蛇死亡，游戏结束
 	switch (tmp) {
 	case 1:
+		score = 0;
 		return 1;
 	case 2:
 		return 2;
@@ -280,10 +325,10 @@ int Controller::PlayGame() {
 	}
 }
 void Controller::UpdateScore(const int& tmp) {//只更新分数，不显示
-	score += tmp * 10 * key;//key是难度参数（1，2，3，4），tmp是食物权重（普通食物是1，大食物根据公式计算）
+	score += tmp * 10 * key;//key是难度参数（ 1，2，3，4），tmp是食物权重（普通食物是1，大食物根据公式计算）
 }
 void Controller::RewriteScore() {//只负责渲染分数
-	SetCursorPosition(37, 8);
+	SetCursorPosition(37, 7);
 	SetColor(13);
 	int bit = 0;
 	int tmp = score;
@@ -295,6 +340,20 @@ void Controller::RewriteScore() {//只负责渲染分数
 		std::cout << " ";
 	}
 	std::cout << score;
+}
+void Controller::RewriteReviveItem() {
+	SetCursorPosition(37, 9);
+	SetColor(14);
+	int tmp = reviveItem;
+	int bit = 0;
+	while (tmp != 0) {
+		++bit;
+		tmp /= 10;
+	}
+	for (int i = 0; i < (6 - bit); ++i) {
+		std::cout << " ";
+	}
+	std::cout << reviveItem - 1;
 }
 int Controller::Menu() {
 	SetColor(11);
@@ -559,4 +618,108 @@ int Controller::GameOver() {
 	default:
 		return 1;
 	}
+}
+//复活菜单
+int Controller::ReviveMenu() {
+	Sleep(500);
+	SetColor(11);
+	/*UI界面部分*/
+	SetCursorPosition(10, 8);
+	std::cout << "━━━━━━━━━━━━━━━━━━━━━━";
+	Sleep(30);
+	SetCursorPosition(9, 10);
+	std::cout << " ┃                                         ┃";
+	Sleep(30);
+	SetCursorPosition(9, 11);
+	std::cout << " ┃              很遗憾！你挂了             ┃";
+	Sleep(30);
+	SetCursorPosition(9, 12);
+	std::cout << " ┃                                         ┃";
+	Sleep(30);
+	SetCursorPosition(9, 15);
+	std::cout << " ┃          是否选择使用道具复活           ┃";
+	Sleep(30);
+	SetCursorPosition(9, 16);
+	std::cout << " ┃               道具数量:"<<reviveItem<<"                ┃";
+	Sleep(30);
+	SetCursorPosition(9, 17);
+	std::cout << " ┃                                         ┃";
+	Sleep(30);
+	SetCursorPosition(9, 18);
+	std::cout << " ┃    嗯，好的        不了，还是学习有意思 ┃";
+	Sleep(30);
+	SetCursorPosition(10, 21);
+	std::cout << "━━━━━━━━━━━━━━━━━━━━━━";
+	/*选择部分*/
+	int ch;
+	int tmp_key = 1;
+	bool flag = false;
+	while (ch = _getch()) {
+		switch (ch) {
+		case 75://left
+			if (tmp_key >= 1)
+			{
+				switch (tmp_key) {
+				case 1:
+					SetCursorPosition(20, 18);
+					SetBackColor();
+					std::cout << "不了，还是学习有意思";
+					SetCursorPosition(12, 18);
+					SetColor(11);
+					std::cout << "嗯，好的";
+					++tmp_key;
+					break;
+				case 2:
+					SetCursorPosition(12, 18);
+					SetBackColor();
+					std::cout << "嗯，好的";
+					SetCursorPosition(20, 18);
+					SetColor(11);
+					std::cout << "不了，还是学习有意思";
+					--tmp_key;
+					break;
+				}
+			}
+			break;
+		case 77://RIGHT
+			if (tmp_key <= 2)
+			{
+				switch (tmp_key) {
+				case 1:
+					SetCursorPosition(20, 18);
+					SetBackColor();
+					std::cout << "不了，还是学习有意思";
+					SetCursorPosition(12, 18);
+					SetColor(11);
+					std::cout << "嗯，好的";
+					++tmp_key;
+					break;
+				case 2:
+					SetCursorPosition(12, 18);
+					SetBackColor();
+					std::cout << "嗯，好的";
+					SetCursorPosition(20, 18);
+					SetColor(11);
+					std::cout << "不了，还是学习有意思";
+					--tmp_key;
+					break;
+				}
+			}
+			break;
+		case 13://回车键
+			flag = true;
+			break;
+		default:
+			break;
+		}
+		if (flag) {
+			break;
+		}
+	}
+	for (int i = 8; i <= 21; ++i) {
+		SetCursorPosition(9, i);
+		std::cout << "                                            "; // 40个空格
+	}
+	SetCursorPosition(0, 31);
+	return tmp_key;
 }

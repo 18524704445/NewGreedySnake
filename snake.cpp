@@ -55,10 +55,10 @@ bool Snake::Eatself() {//Èç¹ûÕûÌõÉßÖĞÓëÉßÍ·²»ÏàÍ¬µÄ×ø±ê²»µÈÓÚÉß³¤£¬ÔòÒâÎ¶×ÅÉßÍ·Å
 	}
 	delete head;
 	if (cnt == snake.size()) {
-		return true;
+		return true;//Ã¿³Ôµ½×Ô¼º
 	}
 	else {
-		return false;
+		return false;//³Ôµ½×Ô¼º
 	}
 }
 bool Snake::ChangeDirection() {
@@ -101,37 +101,28 @@ bool Snake::ChangeDirection() {
 	}
 	return true;
 }
-bool Snake::GetFood(const Food& cfood) { // Ö»×ö¼ì²â£¬²»×ö´¦Àí
-	if (snake.back().GetX() == cfood.x && snake.back().GetY() == cfood.y) {
-		return true;
+int Snake::GetFood(const Food& cfood) { // Ö»×ö¼ì²â£¬²»×ö´¦Àí
+	for (size_t i = 0; i < cfood.normalfood.size(); i++) {
+		if (snake.back() == cfood.normalfood[i]) {
+			return i;
+		}
 	}
-	else {
-		return false;
-	}
+	return -1;
 }
-bool Snake::GetBigFood(Food& cfood) {// ×ö¼ì²âºÍÊ³Îï×´Ì¬ÖØÖÃ£¬µ«Ò²²»´¦ÀíÉßÉíÔö³¤
-	if (snake.back().GetX() == cfood.big_x && snake.back().GetY() == cfood.big_y) {
-		cfood.big_flag = false;
-		cfood.big_x = 0;
-		cfood.big_y = 0;
-		SetCursorPosition(1, 0);
-		std::cout << "                                                            ";
-		return true;
+
+int Snake::GetBigFood(Food& cfood) {// ×ö¼ì²âºÍÊ³Îï×´Ì¬ÖØÖÃ£¬µ«Ò²²»´¦ÀíÉßÉíÔö³¤
+	for (size_t i = 0; i < cfood.bigfood.size(); i++) {
+		if (snake.back() == cfood.bigfood[i]) {
+			return i;
+		}
 	}
-	else {
-		return false;
-	}
+	return -1;
 }
-bool Snake::GetProperty(Food& cfood) {
-	if (snake.back().GetX() == cfood.property_x && snake.back().GetY() == cfood.property_y) {
-		cfood.pro_flag == false;
-		cfood.property_x = 0;
-		cfood.property_y = 0;
-		SetCursorPosition(1, 0);
-		std::cout << "                                                            ";
-		return true;
+int Snake::GetReviveFood(Food& cfood) {//×ö¼ì²âºÍÊ³Îï×´Ì¬ÖØÖÃ£¬ÒÔÈ»²»´¦ÀíÉßÉíÔö³¤ÒÔ¼°µÀ¾ßµÄÊ¹ÓÃ
+	for (size_t i = 0; i < cfood.revivefood.size(); i++) {
+		if (snake.back() == cfood.revivefood[i]) {
+			return i;
+		}
 	}
-	else {
-		return false;
-	}
+	return -1;
 }

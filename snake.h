@@ -21,13 +21,14 @@ public:
     bool OverEdge();//边界检测函数
     bool Eatself();//触碰到自身函数
     bool ChangeDirection();//方向改变函数
-    bool GetFood(const Food&);//吃到食物的判定函数
-    bool GetBigFood(Food&);//吃到大型食物的判定函数
-    bool GetProperty(Food&);//吃到道具食物的判定函数
+    int GetFood(const Food&);//吃到食物的判定函数
+    int GetBigFood(Food&);//吃到大型食物的判定函数
+    int GetReviveFood(Food&);//吃到道具食物的判定函数
 private:
     std::deque<Point>snake;
     Direction direction;
     friend class Food;
+    friend class Controller;
 };
 
 #endif

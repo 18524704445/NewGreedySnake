@@ -17,11 +17,8 @@ public:
 	int GetY() {
 		return this->y;
 	}
-	int SetX(int X) {
-
-	}
-	int SetY(int Y) {
-
+	int SetPosition(int X,int Y) {
+		return this->x = X,this->y=Y;
 	}
 private:
 	int x, y;
